@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>System Status</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="status-page">
+  <main class="sp">
+    <h1>System Status</h1>
+    <div id="banner" class="sp-banner">Loading…</div>
+    <div id="groups"></div>
+    <h2>Recent incidents</h2>
+    <div id="sp-incidents" class="incidents"></div>
+    <p class="sp-foot">Powered by Uptime Sentinel · refreshes every 30s</p>
+  </main>
+  <script>
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const LABEL = { operational: '✓ All systems operational', degraded: '⚠ Some systems degraded', major_outage: '✕ Major outage in progress' };
+    async function load() {
+      const d = await (await fetch('/api/status')).json();
+      const b = document.getElementById('banner'); b.textContent = LABEL[d.overall]; b.className = 'sp-banner ' + d.overall;
+      document.getElementById('groups').innerHTML = Object.entries(d.groups).map(([g, ms]) => `<section class="sp-group"><h3>${esc(g)}</h3>${ms.map(m => `
+        <div class="sp-row"><div class="sp-head"><span class="dot ${m.state}"></span><b>${esc(m.name)}</b><span class="sp-up">${m.uptime30d ?? '—'}% uptime</span></div>
+        <div class="bars">${m.bars.map(x => `<i class="bar ${x}"></i>`).join('')}</div><div class="sp-axis"><span>24h ago</span><span>now</span></div></div>`).join('')}</section>`).join('') || '<p class="empty">No public monitors yet.</p>';
+      document.getElementById('sp-incidents').innerHTML = d.incidents.map(i => `<div class="inc ${i.resolvedAt ? 'resolved' : 'open'}"><b>${esc(i.monitorName)}</b><span>${esc(i.reason)}</span><small>${new Date(i.startedAt).toLocaleString()} ${i.resolvedAt ? '· resolved in ' + Math.max(1, Math.round(i.durationSec / 60)) + ' min' : '· ongoing'}</small></div>`).join('') || '<p class="empty">No incidents reported. 🎉</p>';
+    }
+    load(); setInterval(load, 30000);
+  </script>
+</body>
+</html>
